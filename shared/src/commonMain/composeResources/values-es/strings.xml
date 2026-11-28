@@ -35,6 +35,7 @@
     <string name="hint_all_discovered">✨ ¡Gran Maestro Alquimista! ¡Has descubierto los %1$d elementos de Alcoholemy!</string>
     <string name="hint_secret_recipe">🔮 Pista secreta: Prueba a combinar %1$s %2$s con %3$s %4$s.</string>
     <string name="hint_oracle">🔮 Pista del Oráculo: ¡Mezcla %1$s %2$s + %3$s %4$s para crear un nuevo %5$s (%6$s ???)!</string>
+    <string name="hint_dialog_title">🔮 PISTA DEL ORÁCULO</string>
 
     <!-- Element Tome / Menu -->
     <string name="tome_header_title">🧪 ELEMENTOS (%1$d/%2$d)</string>
