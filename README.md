@@ -1,6 +1,6 @@
 # ⚗️ Alcoholemy
 
-**Alcoholemy** is a Kotlin Multiplatform puzzle & discovery game inspired by classic *Alchemy* games. Instead of combining earth, wind, and fire to build ecosystems, you transmute humble base ingredients into fermented brews, distilled spirits, and fancy cocktails—then mix them with impulsive actions and late-night scenarios to unlock hilarious real-world consequences.
+**Alcoholemy** is a Kotlin Multiplatform **cocktail-crafting & mixology alchemy puzzle game** inspired by classic *Alchemy* discovery games. Combine humble base ingredients into fermented brews, distilled spirits, and classic cocktails—then pair them with lighthearted actions and social scenarios to unlock comedic, cartoonish outcomes.
 
 > *"Irish Car Bomb + Dancing = Being Single"*
 
@@ -14,9 +14,9 @@ Start with primordial bar and life elements—**Water**, **Fire**, **Grain**, **
 2. **🜄 Brews & Wines**: Beer, Irish Stout, Hazy IPA, Wine, Champagne, Hard Cider, Mead, Sake, and Vermouth.
 3. **🜂 Distilled Spirits**: Pure Spirit, Vodka, Whiskey, Single Malt Scotch, Rum, Tequila, Mezcal, Gin, Brandy, Absinthe, Irish Cream, Coffee Liqueur, Orange Liqueur, Jäger / Herbal Liqueur, and Moonshine.
 4. **🜁 Cocktails & Shots**: Irish Car Bomb, Margarita, Mojito, Old Fashioned, Dry Martini, Moscow Mule, Bloody Mary, Mimosa, White Russian, Espresso Martini, Jägerbomb, Rum & Coke, Gin & Tonic, Long Island Iced Tea, Piña Colada, Sangria, Irish Coffee, Boilermaker, Flaming Shot, Sake Bomb, and Jungle Juice.
-5. **⚡ Impulsive Actions**: Dancing, Karaoke, Drunk Texting, Bold Flirting, Emotional Crying, Impulse Shopping, All-In Gambling, Unfiltered Toast, and Bar Debate.
+5. **⚡ Impulsive Actions**: Dancing, Karaoke, Drunk Texting, Bold Flirting, Emotional Crying, Impulse Shopping, All-In Gambling, Unfiltered Toast, and Loud Sports Debate.
 6. **🏛 Vibes & Scenarios**: Dive Bar, Nightclub, Open-Bar Wedding, Holiday Office Party, First Date, Basement Frat Party, Sunday Brunch, Las Vegas Strip, and 2 AM Taco Stand.
-7. **💀 Consequences & Regrets**: Being Single, Curdled Cement Shot, Crushing Hangover, Blocked Everywhere, 4M Views on TikTok, 9 AM HR Meeting, Accidental Vegas Marriage, Mystery Cardboard Boxes, Singed Eyebrows, Shattered Folding Table, Toppled Wedding Cake, The Dude Abides, 4 AM Heart Palpitations, Waking Up With One Shoe, Miracle Resurrection, Ghosting After Date #1, Lifetime Photo on Wall, and Bathroom Tile Nap.
+7. **💀 Consequences & Regrets**: Being Single, Curdled Mixer Disaster, Groggy Sunday Morning, Blocked Everywhere, 4M Views on TikTok, 9 AM HR Meeting, Accidental Vegas Marriage, Mystery Cardboard Boxes, Scorched Cocktail Umbrella, Collapsed Ping-Pong Table, Toppled Wedding Cake, The Dude Abides, 3 AM Ceiling Stare, Waking Up With One Shoe, Brunch Revival, Ghosting After Date #1, Lifetime Photo on Wall, and Couch Cushion Fort.
 
 ### Classic Alchemy UI Features
 - **The Alchemical Crucible**: Dark obsidian-parchment table inscribed with sacred geometry transmutation circles. Drag and drop elements onto each other (or tap two tiles) to combine them, double-tap any tile on the board to clone it, or drag tiles to the sink to discard.
@@ -57,3 +57,14 @@ Open the [`/iosApp`](./iosApp) directory in Xcode and run on an iOS Simulator or
 # Run shared unit tests on iOS simulator (macOS host)
 ./gradlew :shared:iosSimulatorArm64Test
 ```
+
+---
+
+## 🛡️ App Store Compliance & Positioning Guidelines
+
+* **Cocktail-Crafting Puzzle Game (Guideline 4.3(b))**: Position Alcoholemy in store descriptions, keywords, and review notes strictly as a **single-player cocktail-crafting and mixology alchemy puzzle game**—never as a "drinking game" or party dare app.
+* **No Real-World Drinking Prompts (Guideline 1.4.3)**: All item descriptions and discovery notes are written as third-person mixology lore and comedic observations without real-world drinking dares or instructions to consume alcohol.
+* **Comedic & Cartoonish Outcomes (Guideline 1.1)**: All consequence items depict lighthearted, text-based, or slapstick mixology and social mishaps (e.g., *Curdled Mixer Disaster*, *Scorched Cocktail Umbrella*, *Collapsed Ping-Pong Table*, *3 AM Ceiling Stare*) with zero graphic sickness or physical harm.
+* **Age Rating**: Configure App Store Connect / Google Play Console questionnaire for *"Frequent/Intense Alcohol, Tobacco, or Drug Use or References"* (17+ rating on iOS).
+* **Apple Search Ads**: Note that alcohol-themed apps are eligible only for Search Results placements (not Today Tab or Search Tab).
+
