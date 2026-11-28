@@ -35,6 +35,7 @@
     <string name="hint_all_discovered">✨ Grand Master Alchemist! You have discovered all %1$d elements in Alcoholemy!</string>
     <string name="hint_secret_recipe">🔮 Secret Recipe Hint: Try combining %1$s %2$s with %3$s %4$s.</string>
     <string name="hint_oracle">🔮 Oracle Hint: Mix %1$s %2$s + %3$s %4$s to create a new %5$s (%6$s ???)!</string>
+    <string name="hint_dialog_title">🔮 ORACLE HINT</string>
 
     <!-- Element Tome / Menu -->
     <string name="tome_header_title">🧪 ELEMENTS (%1$d/%2$d)</string>

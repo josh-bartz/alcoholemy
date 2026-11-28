@@ -192,8 +192,12 @@ class AlcoholemyGameState(
     var latestDiscovery by mutableStateOf<DiscoveryEvent?>(null)
         private set
 
-    // Current hint event
+    // Current hint event and draggable floating hint dialog offset (in px)
     var activeHintEvent by mutableStateOf<HintEvent?>(null)
+        private set
+    var hintDialogOffsetX by mutableStateOf(0f)
+        private set
+    var hintDialogOffsetY by mutableStateOf(0f)
         private set
 
     // Activity ticker log at the top of the workspace
@@ -605,6 +609,16 @@ class AlcoholemyGameState(
 
     fun dismissHint() {
         activeHintEvent = null
+    }
+
+    fun moveHintDialogBy(deltaX: Float, deltaY: Float) {
+        hintDialogOffsetX += deltaX
+        hintDialogOffsetY += deltaY
+    }
+
+    fun resetHintDialogPosition() {
+        hintDialogOffsetX = 0f
+        hintDialogOffsetY = 0f
     }
 
     fun buyDrinkTip(tier: TipDrinkTier) {

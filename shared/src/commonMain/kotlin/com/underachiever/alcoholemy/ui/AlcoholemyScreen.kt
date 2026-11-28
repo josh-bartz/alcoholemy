@@ -3,15 +3,18 @@ package com.underachiever.alcoholemy.ui
 import alcoholemy.shared.generated.resources.Res
 import alcoholemy.shared.generated.resources.app_title
 import alcoholemy.shared.generated.resources.btn_clear
+import alcoholemy.shared.generated.resources.btn_close
 import alcoholemy.shared.generated.resources.btn_elements
 import alcoholemy.shared.generated.resources.btn_grimoire
 import alcoholemy.shared.generated.resources.btn_hint
 import alcoholemy.shared.generated.resources.header_consequences_count
 import alcoholemy.shared.generated.resources.header_discovered_count
+import alcoholemy.shared.generated.resources.hint_dialog_title
 import alcoholemy.shared.generated.resources.log_welcome
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.gestures.detectDragGestures
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -20,9 +23,11 @@ import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.safeContentPadding
 import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -30,16 +35,21 @@ import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.draw.shadow
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.font.FontStyle
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.unit.IntOffset
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.underachiever.alcoholemy.ads.AlchemyBannerAdBar
 import com.underachiever.alcoholemy.state.AlcoholemyGameState
+import com.underachiever.alcoholemy.state.HintEvent
 import com.underachiever.alcoholemy.state.resolveLocalizedText
+import kotlin.math.roundToInt
 import org.jetbrains.compose.resources.stringResource
 
 @Composable
@@ -59,12 +69,12 @@ fun AlcoholemyScreen(
         ) {
             // 1. Compact Two-Line Top Header Box:
             //    Line 1: Still + App Name (1 line) + discovery counters
-            //    Line 2: All action buttons (Elements, Hint, Grimoire, Clear, Reset)
+            //    Line 2: All action buttons (Elements, Hint, Grimoire, Clear, Tip, Reset)
             AlchemyHeaderBar(gameState = gameState)
 
             Spacer(Modifier.height(4.dp))
 
-            // 2. Compact 1-Line Oracle Hint / Activity Ticker Strip
+            // 2. Compact 1-Line Activity Ticker Strip
             AlchemyStatusTicker(gameState = gameState)
 
             Spacer(Modifier.height(4.dp))
@@ -83,7 +93,22 @@ fun AlcoholemyScreen(
             AlchemyBannerAdBar()
         }
 
-        // 5. Animated Element Menu Modal (always mounted so both enter and exit animations play)
+        // 5. Non-blocking Draggable Hint Dialog (no background scrim — all buttons & board tiles stay pressable)
+        val activeHint = gameState.activeHintEvent
+        if (activeHint != null) {
+            DraggableHintDialog(
+                hintEvent = activeHint,
+                offsetX = gameState.hintDialogOffsetX,
+                offsetY = gameState.hintDialogOffsetY,
+                onDrag = { dx, dy -> gameState.moveHintDialogBy(dx, dy) },
+                onClose = { gameState.dismissHint() },
+                modifier = Modifier
+                    .align(Alignment.TopCenter)
+                    .padding(top = 96.dp)
+            )
+        }
+
+        // 6. Animated Element Menu Modal (always mounted so both enter and exit animations play)
         ElementMenuModal(
             visible = gameState.showElementMenuModal,
             gameState = gameState,
@@ -130,6 +155,92 @@ fun AlcoholemyScreen(
                 onDismiss = { gameState.showResetConfirmModal = false }
             )
         }
+    }
+}
+
+/**
+ * Non-blocking, freely draggable floating dialog displaying the full un-ellipsized Oracle Hint.
+ * Because it has no full-screen overlay scrim, all header buttons and Crucible board tiles remain pressable.
+ */
+@Composable
+private fun DraggableHintDialog(
+    hintEvent: HintEvent,
+    offsetX: Float,
+    offsetY: Float,
+    onDrag: (Float, Float) -> Unit,
+    onClose: () -> Unit,
+    modifier: Modifier = Modifier
+) {
+    Column(
+        modifier = modifier
+            .offset { IntOffset(offsetX.roundToInt(), offsetY.roundToInt()) }
+            .widthIn(min = 240.dp, max = 330.dp)
+            .shadow(14.dp, RoundedCornerShape(12.dp))
+            .clip(RoundedCornerShape(12.dp))
+            .background(Color(0xFF2D2210))
+            .border(1.8.dp, AlchemyPalette.BrassBright, RoundedCornerShape(12.dp))
+            .pointerInput(Unit) {
+                detectDragGestures { change, dragAmount ->
+                    change.consume()
+                    onDrag(dragAmount.x, dragAmount.y)
+                }
+            }
+            .padding(12.dp)
+    ) {
+        // Title bar with drag grip indicator and Close button
+        Row(
+            modifier = Modifier.fillMaxWidth(),
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.SpaceBetween
+        ) {
+            Row(
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy(6.dp)
+            ) {
+                Text(
+                    text = "⠿",
+                    color = AlchemyPalette.BrassGold,
+                    fontSize = 14.sp
+                )
+                Text(
+                    text = stringResource(Res.string.hint_dialog_title),
+                    color = AlchemyPalette.BrassBright,
+                    fontSize = 12.sp,
+                    fontFamily = FontFamily.Serif,
+                    fontWeight = FontWeight.Bold,
+                    letterSpacing = 0.8.sp
+                )
+            }
+
+            Box(
+                modifier = Modifier
+                    .clip(RoundedCornerShape(6.dp))
+                    .background(AlchemyPalette.ObsidianBg)
+                    .border(1.dp, AlchemyPalette.BrassMuted, RoundedCornerShape(6.dp))
+                    .clickable { onClose() }
+                    .padding(horizontal = 8.dp, vertical = 3.dp),
+                contentAlignment = Alignment.Center
+            ) {
+                Text(
+                    text = stringResource(Res.string.btn_close),
+                    color = AlchemyPalette.ParchmentLight,
+                    fontSize = 10.5.sp,
+                    fontFamily = FontFamily.Serif,
+                    fontWeight = FontWeight.SemiBold
+                )
+            }
+        }
+
+        Spacer(Modifier.height(8.dp))
+
+        // Full, non-ellipsized hint text
+        Text(
+            text = hintEvent.resolveLocalizedText(),
+            color = AlchemyPalette.ParchmentLight,
+            fontSize = 12.5.sp,
+            lineHeight = 16.5.sp,
+            fontFamily = FontFamily.Serif
+        )
     }
 }
 
@@ -312,27 +423,24 @@ private fun HeaderActionButton(
 
 @Composable
 private fun AlchemyStatusTicker(gameState: AlcoholemyGameState) {
-    val hintEvent = gameState.activeHintEvent
     val latestLog = gameState.recentLogs.firstOrNull()
 
     val bgColor = when {
-        hintEvent != null -> Color(0xFF2D2210)
         latestLog?.isFirstDiscovery == true -> Color(0xFF1E3224)
         latestLog?.isSuccess == false -> Color(0xFF2A1818)
         else -> AlchemyPalette.PanelSurface
     }
 
     val borderColor = when {
-        hintEvent != null -> AlchemyPalette.BrassBright
         latestLog?.isFirstDiscovery == true -> AlchemyPalette.ElixirGreen
         latestLog?.isSuccess == false -> AlchemyPalette.RegretCrimson.copy(alpha = 0.6f)
         else -> AlchemyPalette.BrassDark
     }
 
-    val statusText = when {
-        hintEvent != null -> hintEvent.resolveLocalizedText()
-        latestLog != null -> latestLog.event.resolveLocalizedText()
-        else -> stringResource(Res.string.log_welcome)
+    val statusText = if (latestLog != null) {
+        latestLog.event.resolveLocalizedText()
+    } else {
+        stringResource(Res.string.log_welcome)
     }
 
     Row(
@@ -342,29 +450,17 @@ private fun AlchemyStatusTicker(gameState: AlcoholemyGameState) {
             .background(bgColor)
             .border(1.dp, borderColor, RoundedCornerShape(6.dp))
             .padding(horizontal = 8.dp, vertical = 3.dp),
-        verticalAlignment = Alignment.CenterVertically,
-        horizontalArrangement = Arrangement.SpaceBetween
+        verticalAlignment = Alignment.CenterVertically
     ) {
         Text(
             text = statusText,
-            color = if (hintEvent != null) AlchemyPalette.BrassBright else AlchemyPalette.ParchmentLight,
+            color = AlchemyPalette.ParchmentLight,
             fontSize = 11.sp,
             fontFamily = FontFamily.Serif,
-            fontStyle = if (latestLog?.isSuccess == false && hintEvent == null) FontStyle.Italic else FontStyle.Normal,
+            fontStyle = if (latestLog?.isSuccess == false) FontStyle.Italic else FontStyle.Normal,
             maxLines = 1,
             overflow = TextOverflow.Ellipsis,
-            modifier = Modifier.weight(1f)
+            modifier = Modifier.fillMaxWidth()
         )
-
-        if (hintEvent != null) {
-            Text(
-                text = "✕",
-                color = AlchemyPalette.ParchmentMid,
-                fontSize = 11.sp,
-                modifier = Modifier
-                    .clickable { gameState.dismissHint() }
-                    .padding(start = 6.dp)
-            )
-        }
     }
 }
