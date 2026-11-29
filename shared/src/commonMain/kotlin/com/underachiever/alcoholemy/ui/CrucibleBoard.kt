@@ -74,14 +74,63 @@ import kotlin.math.roundToInt
 import kotlin.math.sin
 import org.jetbrains.compose.resources.stringResource
 
+internal const val MIN_TOUCH_TARGET_DP = 48
+internal const val BOARD_TILE_WIDTH_DP = 108
+internal const val BOARD_TILE_HEIGHT_DP = 116
+
+internal data class BoardTileTouchBounds(
+    val tileWidthPx: Int,
+    val tileHeightPx: Int,
+    val removeTouchX: Int,
+    val removeTouchY: Int,
+    val removeTouchWidthPx: Int,
+    val removeTouchHeightPx: Int,
+    val runeRightPx: Int,
+    val contentTopY: Int
+) {
+    fun hasValidRemoveTouchTarget(minTouchTargetPx: Int): Boolean =
+        removeTouchWidthPx >= minTouchTargetPx && removeTouchHeightPx >= minTouchTargetPx
+
+    fun hasOverlap(): Boolean {
+        val overlapsRune = runeRightPx > removeTouchX
+        val overlapsContent = removeTouchY + removeTouchHeightPx > contentTopY
+        val exceedsTile = removeTouchX < 0 ||
+            removeTouchY < 0 ||
+            removeTouchX + removeTouchWidthPx > tileWidthPx ||
+            removeTouchY + removeTouchHeightPx > tileHeightPx ||
+            contentTopY >= tileHeightPx
+        return overlapsRune || overlapsContent || exceedsTile
+    }
+}
+
+internal fun computeBoardTileTouchBounds(
+    tileWidthPx: Int,
+    tileHeightPx: Int,
+    removeTouchTargetPx: Int,
+    runeRightPx: Int
+): BoardTileTouchBounds {
+    val removeX = tileWidthPx - removeTouchTargetPx
+    val removeY = 0
+    return BoardTileTouchBounds(
+        tileWidthPx = tileWidthPx,
+        tileHeightPx = tileHeightPx,
+        removeTouchX = removeX,
+        removeTouchY = removeY,
+        removeTouchWidthPx = removeTouchTargetPx,
+        removeTouchHeightPx = removeTouchTargetPx,
+        runeRightPx = runeRightPx,
+        contentTopY = removeTouchTargetPx
+    )
+}
+
 @Composable
 fun CrucibleBoard(
     gameState: AlcoholemyGameState,
     modifier: Modifier = Modifier
 ) {
     val density = LocalDensity.current
-    val tileWidthDp = 88.dp
-    val tileHeightDp = 82.dp
+    val tileWidthDp = BOARD_TILE_WIDTH_DP.dp
+    val tileHeightDp = BOARD_TILE_HEIGHT_DP.dp
     val tileWidthPx = with(density) { tileWidthDp.toPx() }
     val tileHeightPx = with(density) { tileHeightDp.toPx() }
 
@@ -185,7 +234,7 @@ fun CrucibleBoard(
                 )
                 drawCircle(
                     color = AlchemyPalette.BrassBright.copy(alpha = 0.25f),
-                    radius = 46.dp.toPx(),
+                    radius = 58.dp.toPx(),
                     center = end
                 )
             }
@@ -377,7 +426,7 @@ private fun BoardElementTile(
     Box(
         modifier = Modifier
             .offset { IntOffset(pixelX, pixelY) }
-            .size(width = 88.dp, height = 82.dp)
+            .size(width = BOARD_TILE_WIDTH_DP.dp, height = BOARD_TILE_HEIGHT_DP.dp)
             .shadow(
                 elevation = if (isDragging || isSelected) 12.dp else 5.dp,
                 shape = RoundedCornerShape(10.dp)
@@ -421,52 +470,68 @@ private fun BoardElementTile(
                     }
                 )
             }
-            .padding(horizontal = 5.dp, vertical = 4.dp)
     ) {
         // Top-left category rune
         Text(
             text = element.category.rune,
-            fontSize = 10.sp,
+            fontSize = 11.sp,
             color = element.category.borderColor,
-            modifier = Modifier.align(Alignment.TopStart)
+            modifier = Modifier
+                .align(Alignment.TopStart)
+                .padding(start = 7.dp, top = 6.dp)
         )
 
-        // Top-right terminal marker (* / skull in classic Alchemy) or quick-remove button when selected
+        // Top-right terminal marker (* / skull in classic Alchemy) or 48x48dp quick-remove touch target when selected
         if (isSelected) {
             Box(
                 modifier = Modifier
                     .align(Alignment.TopEnd)
-                    .size(16.dp)
-                    .clip(CircleShape)
-                    .background(AlchemyPalette.RegretCrimson)
+                    .size(MIN_TOUCH_TARGET_DP.dp)
+                    .clip(RoundedCornerShape(topEnd = 10.dp, bottomStart = 10.dp))
                     .clickable { onRemove() },
                 contentAlignment = Alignment.Center
             ) {
-                Text(
-                    text = "✕",
-                    color = Color.White,
-                    fontSize = 9.sp,
-                    fontWeight = FontWeight.Bold
-                )
+                Box(
+                    modifier = Modifier
+                        .size(28.dp)
+                        .clip(CircleShape)
+                        .background(AlchemyPalette.RegretCrimson)
+                        .border(1.dp, Color.White.copy(alpha = 0.65f), CircleShape),
+                    contentAlignment = Alignment.Center
+                ) {
+                    Text(
+                        text = "✕",
+                        color = Color.White,
+                        fontSize = 12.sp,
+                        fontWeight = FontWeight.Bold
+                    )
+                }
             }
         } else if (isTerminal) {
             Text(
                 text = if (element.category == ElementCategory.CONSEQUENCE) "💀" else "✦",
-                fontSize = 9.sp,
+                fontSize = 10.sp,
                 color = if (element.category == ElementCategory.CONSEQUENCE) {
                     AlchemyPalette.RegretCrimson
                 } else {
                     AlchemyPalette.BrassGold
                 },
-                modifier = Modifier.align(Alignment.TopEnd)
+                modifier = Modifier
+                    .align(Alignment.TopEnd)
+                    .padding(top = 6.dp, end = 7.dp)
             )
         }
 
-        // Center Icon + Localized Element Name
+        // Center Icon + Localized Element Name below the 48dp top control zone
         Column(
             modifier = Modifier
                 .fillMaxSize()
-                .padding(top = 6.dp),
+                .padding(
+                    start = 6.dp,
+                    top = MIN_TOUCH_TARGET_DP.dp,
+                    end = 6.dp,
+                    bottom = 6.dp
+                ),
             horizontalAlignment = Alignment.CenterHorizontally,
             verticalArrangement = Arrangement.Center
         ) {
@@ -478,14 +543,14 @@ private fun BoardElementTile(
             Text(
                 text = stringResource(element.nameRes),
                 color = AlchemyPalette.ParchmentLight,
-                fontSize = 10.5.sp,
-                lineHeight = 11.5.sp,
+                fontSize = 11.sp,
+                lineHeight = 12.5.sp,
                 fontFamily = FontFamily.Serif,
                 fontWeight = FontWeight.SemiBold,
                 textAlign = TextAlign.Center,
                 maxLines = 2,
                 overflow = TextOverflow.Ellipsis,
-                modifier = Modifier.widthIn(max = 80.dp)
+                modifier = Modifier.widthIn(max = (BOARD_TILE_WIDTH_DP - 12).dp)
             )
         }
     }

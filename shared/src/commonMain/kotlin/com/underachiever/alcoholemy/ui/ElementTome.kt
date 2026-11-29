@@ -422,11 +422,11 @@ fun ElementTome(
             }
         } else {
             LazyVerticalGrid(
-                columns = GridCells.Adaptive(minSize = 82.dp),
+                columns = GridCells.Adaptive(minSize = TOME_TILE_MIN_WIDTH_DP.dp),
                 modifier = Modifier.fillMaxSize(),
                 contentPadding = PaddingValues(2.dp),
-                horizontalArrangement = Arrangement.spacedBy(6.dp),
-                verticalArrangement = Arrangement.spacedBy(6.dp)
+                horizontalArrangement = Arrangement.spacedBy(8.dp),
+                verticalArrangement = Arrangement.spacedBy(8.dp)
             ) {
                 items(elements, key = { it.id }) { element ->
                     val addedCount = gameState.getMultiAddCount(element.id)
@@ -498,6 +498,78 @@ private fun CategoryFilterChip(
     }
 }
 
+internal const val TOME_MIN_TOUCH_TARGET_DP = 48
+internal const val TOME_TILE_MIN_WIDTH_DP = 140
+internal const val TOME_TILE_HEIGHT_DP = 132
+internal const val TOME_CONTROL_GAP_DP = 2
+
+internal data class TomeMultiAddTouchBounds(
+    val tileWidthPx: Int,
+    val tileHeightPx: Int,
+    val deleteItemsX: Int,
+    val deleteItemsY: Int,
+    val deleteItemsWidthPx: Int,
+    val deleteItemsHeightPx: Int,
+    val removeItemX: Int,
+    val removeItemY: Int,
+    val removeItemWidthPx: Int,
+    val removeItemHeightPx: Int,
+    val leftMetaRightPx: Int,
+    val leftMetaBottomPx: Int,
+    val contentTopY: Int
+) {
+    fun hasValidTouchTargets(minTouchTargetPx: Int): Boolean =
+        deleteItemsWidthPx >= minTouchTargetPx &&
+            deleteItemsHeightPx >= minTouchTargetPx &&
+            removeItemWidthPx >= minTouchTargetPx &&
+            removeItemHeightPx >= minTouchTargetPx
+
+    fun hasOverlap(): Boolean {
+        val buttonsOverlapEachOther =
+            deleteItemsX + deleteItemsWidthPx > removeItemX &&
+                deleteItemsY < removeItemY + removeItemHeightPx &&
+                deleteItemsY + deleteItemsHeightPx > removeItemY
+        val overlapsLeftMeta =
+            leftMetaRightPx > deleteItemsX && leftMetaBottomPx > deleteItemsY
+        val overlapsContent =
+            maxOf(deleteItemsY + deleteItemsHeightPx, removeItemY + removeItemHeightPx) > contentTopY
+        val exceedsTile =
+            deleteItemsX < 0 ||
+                deleteItemsY < 0 ||
+                removeItemX + removeItemWidthPx > tileWidthPx ||
+                maxOf(deleteItemsY + deleteItemsHeightPx, removeItemY + removeItemHeightPx) > tileHeightPx ||
+                contentTopY >= tileHeightPx
+        return buttonsOverlapEachOther || overlapsLeftMeta || overlapsContent || exceedsTile
+    }
+}
+
+internal fun computeTomeMultiAddTouchBounds(
+    tileWidthPx: Int,
+    tileHeightPx: Int,
+    touchTargetPx: Int,
+    buttonGapPx: Int,
+    leftMetaRightPx: Int,
+    leftMetaBottomPx: Int
+): TomeMultiAddTouchBounds {
+    val removeItemX = tileWidthPx - touchTargetPx
+    val deleteItemsX = removeItemX - buttonGapPx - touchTargetPx
+    return TomeMultiAddTouchBounds(
+        tileWidthPx = tileWidthPx,
+        tileHeightPx = tileHeightPx,
+        deleteItemsX = deleteItemsX,
+        deleteItemsY = 0,
+        deleteItemsWidthPx = touchTargetPx,
+        deleteItemsHeightPx = touchTargetPx,
+        removeItemX = removeItemX,
+        removeItemY = 0,
+        removeItemWidthPx = touchTargetPx,
+        removeItemHeightPx = touchTargetPx,
+        leftMetaRightPx = leftMetaRightPx,
+        leftMetaBottomPx = leftMetaBottomPx,
+        contentTopY = touchTargetPx
+    )
+}
+
 @Composable
 private fun TomeElementCard(
     element: AlchemyElement,
@@ -525,149 +597,176 @@ private fun TomeElementCard(
 
     Box(
         modifier = Modifier
-            .height(80.dp)
-            .clip(RoundedCornerShape(8.dp))
+            .height(TOME_TILE_HEIGHT_DP.dp)
+            .clip(RoundedCornerShape(10.dp))
             .background(cardBgColor)
             .border(
-                width = if (isAdded) 2.dp else 1.dp,
+                width = if (isAdded) 2.dp else 1.2.dp,
                 color = cardBorderColor,
-                shape = RoundedCornerShape(8.dp)
+                shape = RoundedCornerShape(10.dp)
             )
             .clickable { onSpawn() }
-            .padding(horizontal = 4.dp, vertical = 4.dp)
     ) {
-        // Top-left category rune or terminal indicator
-        Text(
-            text = if (isTerminal) {
-                if (isConsequence) "💀" else "✦"
-            } else {
-                element.category.rune
-            },
-            fontSize = 9.sp,
-            color = element.category.borderColor,
+        // Top-left category rune / terminal indicator + Multi-Add counter pill
+        Column(
             modifier = Modifier
                 .align(Alignment.TopStart)
-                .padding(start = 2.dp, top = 1.dp)
-        )
+                .padding(start = 8.dp, top = 6.dp),
+            verticalArrangement = Arrangement.spacedBy(3.dp),
+            horizontalAlignment = Alignment.Start
+        ) {
+            Text(
+                text = if (isTerminal) {
+                    if (isConsequence) "💀" else "✦"
+                } else {
+                    element.category.rune
+                },
+                fontSize = 10.sp,
+                color = element.category.borderColor
+            )
 
-        // Top-right Multi-Add Counter + Minus + Delete Controls (or Info '?' when not in Multi-Add & count == 0)
-        if (isAdded) {
-            Row(
-                modifier = Modifier
-                    .align(Alignment.TopEnd)
-                    .clip(RoundedCornerShape(10.dp))
-                    .background(AlchemyPalette.ObsidianBg.copy(alpha = 0.90f))
-                    .border(1.dp, AlchemyPalette.ElixirGreen, RoundedCornerShape(10.dp))
-                    .padding(horizontal = 3.dp, vertical = 1.dp),
-                verticalAlignment = Alignment.CenterVertically,
-                horizontalArrangement = Arrangement.spacedBy(2.dp)
-            ) {
-                // Delete icon: removes all added instances of this element
-                Box(
-                    modifier = Modifier
-                        .size(16.dp)
-                        .clip(CircleShape)
-                        .background(AlchemyPalette.RegretCrimson.copy(alpha = 0.30f))
-                        .clickable { onRemoveAll() },
-                    contentAlignment = Alignment.Center
-                ) {
-                    Text(
-                        text = "🗑️",
-                        fontSize = 8.5.sp
-                    )
-                }
-
-                // Minus button: subtracts 1
-                Box(
-                    modifier = Modifier
-                        .size(16.dp)
-                        .clip(CircleShape)
-                        .background(AlchemyPalette.BrassDark)
-                        .clickable { onDecrement() },
-                    contentAlignment = Alignment.Center
-                ) {
-                    Text(
-                        text = "−",
-                        color = AlchemyPalette.ParchmentLight,
-                        fontSize = 11.sp,
-                        fontWeight = FontWeight.Bold
-                    )
-                }
-
-                // Counter badge
+            if (isAdded) {
                 Box(
                     modifier = Modifier
                         .clip(RoundedCornerShape(6.dp))
                         .background(AlchemyPalette.ElixirGreen)
-                        .padding(horizontal = 4.dp, vertical = 0.5.dp),
+                        .padding(horizontal = 5.dp, vertical = 1.dp),
                     contentAlignment = Alignment.Center
                 ) {
                     Text(
                         text = addedCount.toString(),
                         color = AlchemyPalette.ObsidianBg,
-                        fontSize = 9.5.sp,
+                        fontSize = 10.sp,
                         fontFamily = FontFamily.Monospace,
                         fontWeight = FontWeight.Bold
                     )
                 }
-            }
-        } else if (isMultiAddMode) {
-            // Subtle 0 counter badge in Multi-Add mode before item is tapped
-            Box(
-                modifier = Modifier
-                    .align(Alignment.TopEnd)
-                    .clip(RoundedCornerShape(8.dp))
-                    .background(AlchemyPalette.ObsidianBg.copy(alpha = 0.65f))
-                    .border(0.8.dp, AlchemyPalette.BrassDark, RoundedCornerShape(8.dp))
-                    .padding(horizontal = 5.dp, vertical = 1.dp),
-                contentAlignment = Alignment.Center
-            ) {
-                Text(
-                    text = "0",
-                    color = AlchemyPalette.ParchmentDim,
-                    fontSize = 9.sp,
-                    fontFamily = FontFamily.Monospace
-                )
-            }
-        } else {
-            // Standard mode: Info '?' button in top-right
-            Box(
-                modifier = Modifier
-                    .align(Alignment.TopEnd)
-                    .size(16.dp)
-                    .clip(CircleShape)
-                    .background(AlchemyPalette.ObsidianBg.copy(alpha = 0.55f))
-                    .clickable { onInspect() },
-                contentAlignment = Alignment.Center
-            ) {
-                Text(
-                    text = "?",
-                    color = AlchemyPalette.ParchmentDim,
-                    fontSize = 9.sp,
-                    fontFamily = FontFamily.Serif,
-                    fontWeight = FontWeight.Bold
-                )
+            } else if (isMultiAddMode) {
+                Box(
+                    modifier = Modifier
+                        .clip(RoundedCornerShape(6.dp))
+                        .background(AlchemyPalette.ObsidianBg.copy(alpha = 0.65f))
+                        .border(0.8.dp, AlchemyPalette.BrassDark, RoundedCornerShape(6.dp))
+                        .padding(horizontal = 5.dp, vertical = 1.dp),
+                    contentAlignment = Alignment.Center
+                ) {
+                    Text(
+                        text = "0",
+                        color = AlchemyPalette.ParchmentDim,
+                        fontSize = 9.5.sp,
+                        fontFamily = FontFamily.Monospace
+                    )
+                }
             }
         }
 
-        // Center Icon + Element Name
+        // Top-right 48x48dp Delete Items + Remove Item Controls (or Info '?' when not in Multi-Add)
+        if (isAdded) {
+            Row(
+                modifier = Modifier.align(Alignment.TopEnd),
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy(TOME_CONTROL_GAP_DP.dp)
+            ) {
+                // Delete items touch target (48x48dp): removes all added instances of this element
+                Box(
+                    modifier = Modifier
+                        .size(TOME_MIN_TOUCH_TARGET_DP.dp)
+                        .clip(RoundedCornerShape(10.dp))
+                        .clickable { onRemoveAll() },
+                    contentAlignment = Alignment.Center
+                ) {
+                    Box(
+                        modifier = Modifier
+                            .size(32.dp)
+                            .clip(CircleShape)
+                            .background(AlchemyPalette.RegretCrimson.copy(alpha = 0.28f))
+                            .border(1.dp, AlchemyPalette.RegretCrimson, CircleShape),
+                        contentAlignment = Alignment.Center
+                    ) {
+                        Text(
+                            text = "🗑️",
+                            fontSize = 14.sp
+                        )
+                    }
+                }
+
+                // Remove item touch target (48x48dp): subtracts 1 instance of this element
+                Box(
+                    modifier = Modifier
+                        .size(TOME_MIN_TOUCH_TARGET_DP.dp)
+                        .clip(RoundedCornerShape(10.dp))
+                        .clickable { onDecrement() },
+                    contentAlignment = Alignment.Center
+                ) {
+                    Box(
+                        modifier = Modifier
+                            .size(32.dp)
+                            .clip(CircleShape)
+                            .background(AlchemyPalette.BrassDark)
+                            .border(1.dp, AlchemyPalette.BrassGold, CircleShape),
+                        contentAlignment = Alignment.Center
+                    ) {
+                        Text(
+                            text = "−",
+                            color = AlchemyPalette.ParchmentLight,
+                            fontSize = 18.sp,
+                            fontWeight = FontWeight.Bold
+                        )
+                    }
+                }
+            }
+        } else if (!isMultiAddMode) {
+            // Standard mode: Info '?' button in top-right with 48x48dp touch target
+            Box(
+                modifier = Modifier
+                    .align(Alignment.TopEnd)
+                    .size(TOME_MIN_TOUCH_TARGET_DP.dp)
+                    .clip(RoundedCornerShape(10.dp))
+                    .clickable { onInspect() },
+                contentAlignment = Alignment.Center
+            ) {
+                Box(
+                    modifier = Modifier
+                        .size(26.dp)
+                        .clip(CircleShape)
+                        .background(AlchemyPalette.ObsidianBg.copy(alpha = 0.65f))
+                        .border(1.dp, AlchemyPalette.BrassDark, CircleShape),
+                    contentAlignment = Alignment.Center
+                ) {
+                    Text(
+                        text = "?",
+                        color = AlchemyPalette.ParchmentMid,
+                        fontSize = 11.sp,
+                        fontFamily = FontFamily.Serif,
+                        fontWeight = FontWeight.Bold
+                    )
+                }
+            }
+        }
+
+        // Center Icon + Element Name below the 48dp top touch-target row
         Column(
             modifier = Modifier
                 .fillMaxSize()
-                .padding(top = 12.dp),
+                .padding(
+                    start = 8.dp,
+                    top = TOME_MIN_TOUCH_TARGET_DP.dp,
+                    end = 8.dp,
+                    bottom = 8.dp
+                ),
             horizontalAlignment = Alignment.CenterHorizontally,
             verticalArrangement = Arrangement.Center
         ) {
             Text(
                 text = element.icon,
-                fontSize = 22.sp
+                fontSize = 28.sp
             )
-            Spacer(Modifier.height(2.dp))
+            Spacer(Modifier.height(3.dp))
             Text(
                 text = stringResource(element.nameRes),
                 color = if (isAdded) AlchemyPalette.BrassBright else AlchemyPalette.ParchmentLight,
-                fontSize = 10.sp,
-                lineHeight = 11.sp,
+                fontSize = 11.5.sp,
+                lineHeight = 13.5.sp,
                 fontFamily = FontFamily.Serif,
                 fontWeight = if (isAdded) FontWeight.Bold else FontWeight.Medium,
                 textAlign = TextAlign.Center,
