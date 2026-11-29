@@ -8,7 +8,7 @@
 
 ## 🎮 Gameplay Overview
 
-Start with primordial bar and life elements—**Water**, **Fire**, **Grain**, **Yeast**, **Sugar**, **Fruit**, **Botanicals**, **Time**, **Music**, **Phone**, and **Crowd**—and experiment in the **Alchemical Crucible** to discover **78 elements** across **7 categories** and **150+ recipes**:
+Start with primordial bar and life elements—**Water**, **Fire**, **Grain**, **Yeast**, **Sugar**, **Fruit**, **Botanicals**, **Time**, **Music**, **Phone**, and **Crowd**—and experiment in the **Alchemical Crucible** to discover **113 elements** across **7 categories** and **200+ recipes**:
 
 1. **🜃 Ingredients & Mixers**: Ice, Roasted Malt, Hops, Oak Barrel, Bubbles, Lime & Citrus, Blue Agave, Potato, Coffee, Cream, Cola, Energy Drink, Tonic Water, Fresh Mint, Ginger Beer, Tomato Juice, Aromatic Bitters, Salt, Coconut, Honey, and more.
 2. **🜄 Brews & Wines**: Beer, Irish Stout, Hazy IPA, Wine, Champagne, Hard Cider, Mead, Sake, and Vermouth.
@@ -16,7 +16,7 @@ Start with primordial bar and life elements—**Water**, **Fire**, **Grain**, **
 4. **🜁 Cocktails & Shots**: Irish Car Bomb, Margarita, Mojito, Old Fashioned, Dry Martini, Moscow Mule, Bloody Mary, Mimosa, White Russian, Espresso Martini, Jägerbomb, Rum & Coke, Gin & Tonic, Long Island Iced Tea, Piña Colada, Sangria, Irish Coffee, Boilermaker, Flaming Shot, Sake Bomb, and Jungle Juice.
 5. **⚡ Impulsive Actions**: Dancing, Karaoke, Drunk Texting, Bold Flirting, Emotional Crying, Impulse Shopping, All-In Gambling, Unfiltered Toast, and Loud Sports Debate.
 6. **🏛 Vibes & Scenarios**: Dive Bar, Nightclub, Open-Bar Wedding, Holiday Office Party, First Date, Basement Frat Party, Sunday Brunch, Las Vegas Strip, and 2 AM Taco Stand.
-7. **💀 Consequences & Regrets**: Being Single, Curdled Mixer Disaster, Groggy Sunday Morning, Blocked Everywhere, 4M Views on TikTok, 9 AM HR Meeting, Accidental Vegas Marriage, Mystery Cardboard Boxes, Scorched Cocktail Umbrella, Collapsed Ping-Pong Table, Toppled Wedding Cake, The Dude Abides, 3 AM Ceiling Stare, Waking Up With One Shoe, Brunch Revival, Ghosting After Date #1, Lifetime Photo on Wall, and Couch Cushion Fort.
+7. **💀 Consequences & Regrets**: Being Single, Curdled Mixer Disaster, Groggy Sunday Morning, Blocked Everywhere, 4M Views on TikTok, 9 AM HR Meeting, Accidental Vegas Marriage, Mystery Cardboard Boxes, Scorched Cocktail Umbrella, Collapsed Ping-Pong Table, Toppled Wedding Cake, The Dude Abides, 3 AM Ceiling Stare, Waking Up With One Shoe, Brunch Revival, Ghosting After Date #1, Lifetime Photo on Wall, Couch Cushion Fort, and Being Taken to Collections.
 
 ### Classic Alchemy UI Features
 - **The Alchemical Crucible**: Dark obsidian-parchment table inscribed with sacred geometry transmutation circles. Drag and drop elements onto each other (or tap two tiles) to combine them, double-tap any tile on the board to clone it, or drag tiles to the sink to discard.

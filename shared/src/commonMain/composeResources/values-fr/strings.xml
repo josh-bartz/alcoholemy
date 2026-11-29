@@ -351,4 +351,6 @@
     <string name="elem_bouncer_ban_flavor">Poliment raccompagné dehors par un videur nommé Tiny. Votre Polaroid est affiché derrière la caisse.</string>
     <string name="elem_floor_nap_name">Fort de Coussins sur Canapé</string>
     <string name="elem_floor_nap_flavor">Endormi tout habillé sur le futon d\'un ami en utilisant un petit coussin décoratif comme couverture.</string>
+    <string name="elem_being_taken_to_collections_name">Mis en Recouvrement</string>
+    <string name="elem_being_taken_to_collections_flavor">Quatre-vingt-dix jours après vos achats nocturnes à crédit, une agence de recouvrement appelle au sujet d\'une épée médiévale impayée.</string>
 </resources>

@@ -114,6 +114,47 @@ class SharedCommonTest {
     }
 
     @Test
+    fun impulseShoppingPlusTimeProducesBeingTakenToCollections() {
+        val db = AlcoholemySqliteDatabase(":memory:")
+        try {
+            val state = AlcoholemyGameState(db)
+
+            val impulseShopping = state.combineByIds("phone", "sugar")
+            assertNotNull(impulseShopping)
+            assertEquals("online_shopping", impulseShopping.id)
+            assertEquals("Impulse Shopping", impulseShopping.name)
+            assertEquals(ElementCategory.ACTION, impulseShopping.category)
+
+            // Order-independent recipe lookup
+            assertEquals(
+                "being_taken_to_collections",
+                AlcoholemyCatalog.findRecipe("online_shopping", "time")?.resultId
+            )
+            assertEquals(
+                "being_taken_to_collections",
+                AlcoholemyCatalog.findRecipe("time", "online_shopping")?.resultId
+            )
+
+            val collections = state.combineByIds("online_shopping", "time")
+            assertNotNull(collections)
+            assertEquals("being_taken_to_collections", collections.id)
+            assertEquals("Being Taken to Collections", collections.name)
+            assertEquals("💸", collections.icon)
+            assertEquals(ElementCategory.CONSEQUENCE, collections.category)
+            assertTrue(AlcoholemyCatalog.isTerminal("being_taken_to_collections"))
+            assertTrue("being_taken_to_collections" in state.discoveredIds)
+            assertTrue(state.discoveredConsequencesCount >= 1)
+
+            // Verify SQLite persistence restores the new consequence and recipe
+            val reloadedState = AlcoholemyGameState(db)
+            assertTrue("being_taken_to_collections" in reloadedState.discoveredIds)
+            assertTrue(("online_shopping" to "time") in reloadedState.discoveredRecipes)
+        } finally {
+            db.close()
+        }
+    }
+
+    @Test
     fun buyMeADrink2006TiersAreConfiguredAndFunctional() {
         val amounts = TipJarCatalog.tiers.map { it.amountDollars }
         assertEquals(listOf(1, 2, 3, 4, 5, 10), amounts)
