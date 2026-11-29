@@ -5,8 +5,17 @@ import com.underachiever.alcoholemy.data.AlcoholemyCatalog
 import com.underachiever.alcoholemy.db.AlcoholemySqliteDatabase
 import com.underachiever.alcoholemy.model.ElementCategory
 import com.underachiever.alcoholemy.state.AlcoholemyGameState
+import com.underachiever.alcoholemy.ui.BOARD_TILE_HEIGHT_DP
+import com.underachiever.alcoholemy.ui.BOARD_TILE_WIDTH_DP
+import com.underachiever.alcoholemy.ui.MIN_TOUCH_TARGET_DP
+import com.underachiever.alcoholemy.ui.TOME_CONTROL_GAP_DP
+import com.underachiever.alcoholemy.ui.TOME_MIN_TOUCH_TARGET_DP
+import com.underachiever.alcoholemy.ui.TOME_TILE_HEIGHT_DP
+import com.underachiever.alcoholemy.ui.TOME_TILE_MIN_WIDTH_DP
+import com.underachiever.alcoholemy.ui.computeBoardTileTouchBounds
 import com.underachiever.alcoholemy.ui.computeCrucibleTopBarPlacement
 import com.underachiever.alcoholemy.ui.computeCrucibleTopBarSizing
+import com.underachiever.alcoholemy.ui.computeTomeMultiAddTouchBounds
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertFalse
@@ -288,5 +297,59 @@ class SharedCommonTest {
             "Buy Me a Drink button must stack cleanly below work-area hint text on narrow screens"
         )
         assertTrue(narrowPlacement.hintY + narrowPlacement.hintHeightPx + 6 <= narrowPlacement.buttonY)
+    }
+
+    @Test
+    fun removeAndMultiAddDeleteTouchTargetsAre48x48InsideEnlargedElementTiles() {
+        assertEquals(48, TOME_MIN_TOUCH_TARGET_DP)
+        assertEquals(48, MIN_TOUCH_TARGET_DP)
+        assertTrue(TOME_TILE_MIN_WIDTH_DP >= 140)
+        assertTrue(TOME_TILE_HEIGHT_DP >= 132)
+        assertTrue(BOARD_TILE_WIDTH_DP >= 108)
+        assertTrue(BOARD_TILE_HEIGHT_DP >= 116)
+
+        // Verify Multi-Add TomeElementCard at minimum width (140dp) and standard phone 2-col width (155dp)
+        // across 1x and 3x densities
+        for (density in listOf(1, 3)) {
+            val minTargetPx = 48 * density
+            val gapPx = TOME_CONTROL_GAP_DP * density
+            val leftMetaRightPx = 38 * density // 8dp start + rune/2-digit counter pill (~30dp)
+            val leftMetaBottomPx = 40 * density
+
+            for (tileWidthDp in listOf(TOME_TILE_MIN_WIDTH_DP, 155, 172)) {
+                val bounds = computeTomeMultiAddTouchBounds(
+                    tileWidthPx = tileWidthDp * density,
+                    tileHeightPx = TOME_TILE_HEIGHT_DP * density,
+                    touchTargetPx = TOME_MIN_TOUCH_TARGET_DP * density,
+                    buttonGapPx = gapPx,
+                    leftMetaRightPx = leftMetaRightPx,
+                    leftMetaBottomPx = leftMetaBottomPx
+                )
+                assertTrue(
+                    bounds.hasValidTouchTargets(minTargetPx),
+                    "Multi-add remove item and delete items touch targets must each be at least 48x48dp"
+                )
+                assertFalse(
+                    bounds.hasOverlap(),
+                    "Multi-add 48x48dp touch targets must not overlap each other, counter pill, or tile content (width=${tileWidthDp}dp)"
+                )
+            }
+
+            // Verify BoardElementTile 48x48dp quick-remove touch target inside enlarged board tile
+            val boardBounds = computeBoardTileTouchBounds(
+                tileWidthPx = BOARD_TILE_WIDTH_DP * density,
+                tileHeightPx = BOARD_TILE_HEIGHT_DP * density,
+                removeTouchTargetPx = MIN_TOUCH_TARGET_DP * density,
+                runeRightPx = 24 * density
+            )
+            assertTrue(
+                boardBounds.hasValidRemoveTouchTarget(minTargetPx),
+                "Selected board tile remove-item touch target must be at least 48x48dp"
+            )
+            assertFalse(
+                boardBounds.hasOverlap(),
+                "Board tile 48x48dp remove-item touch target must not overlap category rune or tile content"
+            )
+        }
     }
 }
