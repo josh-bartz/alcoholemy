@@ -5,6 +5,8 @@ import com.underachiever.alcoholemy.data.AlcoholemyCatalog
 import com.underachiever.alcoholemy.db.AlcoholemySqliteDatabase
 import com.underachiever.alcoholemy.model.ElementCategory
 import com.underachiever.alcoholemy.state.AlcoholemyGameState
+import com.underachiever.alcoholemy.ui.computeCrucibleTopBarPlacement
+import com.underachiever.alcoholemy.ui.computeCrucibleTopBarSizing
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertFalse
@@ -221,5 +223,70 @@ class SharedCommonTest {
         } finally {
             db.close()
         }
+    }
+
+    @Test
+    fun buyMeADrinkButtonNeverCoversWorkAreaHintText() {
+        // 1. Standard phone width: hint text wraps to the left of the "Buy Me a Drink" button
+        val phoneWidthPx = 360
+        val buttonWidthPx = 132
+        val buttonHeightPx = 26
+        val gapPx = 8
+        val minHintWidthPx = 120
+
+        val phoneSizing = computeCrucibleTopBarSizing(
+            availableWidthPx = phoneWidthPx,
+            buttonWidthPx = buttonWidthPx,
+            horizontalGapPx = gapPx,
+            minSideBySideHintWidthPx = minHintWidthPx
+        )
+        assertFalse(phoneSizing.isStacked)
+        assertEquals(220, phoneSizing.hintMaxWidthPx)
+
+        val phonePlacement = computeCrucibleTopBarPlacement(
+            availableWidthPx = phoneWidthPx,
+            sizing = phoneSizing,
+            hintWidthPx = phoneSizing.hintMaxWidthPx,
+            hintHeightPx = 24,
+            buttonWidthPx = buttonWidthPx,
+            buttonHeightPx = buttonHeightPx,
+            horizontalGapPx = gapPx,
+            buttonTopInsetPx = 2,
+            stackedVerticalGapPx = 6
+        )
+        assertFalse(
+            phonePlacement.hasOverlap(),
+            "Buy Me a Drink button must not overlap work-area hint text on phone screens"
+        )
+        assertTrue(phonePlacement.hintX + phonePlacement.hintWidthPx + gapPx <= phonePlacement.buttonX)
+        assertEquals(phoneWidthPx - buttonWidthPx, phonePlacement.buttonX)
+
+        // 2. Narrow split-screen / large font scale: button stacks cleanly below hint text
+        val narrowWidthPx = 220
+        val narrowSizing = computeCrucibleTopBarSizing(
+            availableWidthPx = narrowWidthPx,
+            buttonWidthPx = buttonWidthPx,
+            horizontalGapPx = gapPx,
+            minSideBySideHintWidthPx = minHintWidthPx
+        )
+        assertTrue(narrowSizing.isStacked)
+        assertEquals(narrowWidthPx, narrowSizing.hintMaxWidthPx)
+
+        val narrowPlacement = computeCrucibleTopBarPlacement(
+            availableWidthPx = narrowWidthPx,
+            sizing = narrowSizing,
+            hintWidthPx = narrowWidthPx,
+            hintHeightPx = 36,
+            buttonWidthPx = buttonWidthPx,
+            buttonHeightPx = buttonHeightPx,
+            horizontalGapPx = gapPx,
+            buttonTopInsetPx = 2,
+            stackedVerticalGapPx = 6
+        )
+        assertFalse(
+            narrowPlacement.hasOverlap(),
+            "Buy Me a Drink button must stack cleanly below work-area hint text on narrow screens"
+        )
+        assertTrue(narrowPlacement.hintY + narrowPlacement.hintHeightPx + 6 <= narrowPlacement.buttonY)
     }
 }

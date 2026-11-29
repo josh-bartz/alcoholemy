@@ -23,6 +23,7 @@ import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
@@ -48,6 +49,7 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.PathEffect
 import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.input.pointer.pointerInput
+import androidx.compose.ui.layout.Layout
 import androidx.compose.ui.layout.onSizeChanged
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.text.font.FontFamily
@@ -55,6 +57,7 @@ import androidx.compose.ui.text.font.FontStyle
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.unit.Constraints
 import androidx.compose.ui.unit.IntOffset
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
@@ -188,48 +191,15 @@ fun CrucibleBoard(
             }
         }
 
-        // 4. Corner watermarks, Quick "+ Elements" button, "Buy Me a Drink" button, & Trash Cauldron zone
-        Text(
-            text = stringResource(Res.string.crucible_watermark),
-            color = AlchemyPalette.ParchmentDim.copy(alpha = 0.55f),
-            fontSize = 9.sp,
-            fontFamily = FontFamily.Monospace,
-            letterSpacing = 0.8.sp,
+        // 4. Non-overlapping top bar (work-area hint watermark + "Buy Me a Drink" button),
+        //    Quick "+ Elements" button, & Trash Cauldron zone
+        CrucibleWorkAreaTopBar(
+            onBuyDrinkClick = { gameState.showTipJarModal = true },
             modifier = Modifier
                 .align(Alignment.TopStart)
-                .padding(horizontal = 10.dp, vertical = 6.dp)
+                .fillMaxWidth()
+                .padding(start = 10.dp, top = 6.dp, end = 8.dp)
         )
-
-        // Top-Right "Buy Me a Drink" button
-        Box(
-            modifier = Modifier
-                .align(Alignment.TopEnd)
-                .padding(8.dp)
-                .shadow(3.dp, RoundedCornerShape(8.dp))
-                .clip(RoundedCornerShape(8.dp))
-                .background(AlchemyPalette.ObsidianBg.copy(alpha = 0.82f))
-                .border(1.dp, AlchemyPalette.BrassGold.copy(alpha = 0.85f), RoundedCornerShape(8.dp))
-                .clickable { gameState.showTipJarModal = true }
-                .padding(horizontal = 10.dp, vertical = 5.dp),
-            contentAlignment = Alignment.Center
-        ) {
-            Row(
-                verticalAlignment = Alignment.CenterVertically,
-                horizontalArrangement = Arrangement.spacedBy(4.dp)
-            ) {
-                Text(
-                    text = "🍻",
-                    fontSize = 12.sp
-                )
-                Text(
-                    text = stringResource(Res.string.btn_buy_drink),
-                    color = AlchemyPalette.BrassBright,
-                    fontSize = 10.5.sp,
-                    fontFamily = FontFamily.Serif,
-                    fontWeight = FontWeight.SemiBold
-                )
-            }
-        }
 
         // Bottom-Left "+ Elements" button for easy thumb access on phones
         Box(
@@ -587,6 +557,210 @@ private fun TransmutationBurstEffect(
                     strokeWidth = 2.dp.toPx()
                 )
             }
+        }
+    }
+}
+
+internal data class CrucibleTopBarSizing(
+    val hintMaxWidthPx: Int,
+    val isStacked: Boolean
+)
+
+internal data class CrucibleTopBarPlacement(
+    val widthPx: Int,
+    val heightPx: Int,
+    val hintX: Int,
+    val hintY: Int,
+    val hintWidthPx: Int,
+    val hintHeightPx: Int,
+    val buttonX: Int,
+    val buttonY: Int,
+    val buttonWidthPx: Int,
+    val buttonHeightPx: Int
+) {
+    fun hasOverlap(): Boolean {
+        val horizontalOverlap = hintX < buttonX + buttonWidthPx && hintX + hintWidthPx > buttonX
+        val verticalOverlap = hintY < buttonY + buttonHeightPx && hintY + hintHeightPx > buttonY
+        return horizontalOverlap && verticalOverlap
+    }
+}
+
+internal fun computeCrucibleTopBarSizing(
+    availableWidthPx: Int,
+    buttonWidthPx: Int,
+    horizontalGapPx: Int,
+    minSideBySideHintWidthPx: Int
+): CrucibleTopBarSizing {
+    val safeAvailableWidth = availableWidthPx.coerceAtLeast(0)
+    val sideBySideHintWidth = safeAvailableWidth - buttonWidthPx - horizontalGapPx
+    return if (sideBySideHintWidth >= minSideBySideHintWidthPx) {
+        CrucibleTopBarSizing(
+            hintMaxWidthPx = sideBySideHintWidth,
+            isStacked = false
+        )
+    } else {
+        CrucibleTopBarSizing(
+            hintMaxWidthPx = safeAvailableWidth,
+            isStacked = true
+        )
+    }
+}
+
+internal fun computeCrucibleTopBarPlacement(
+    availableWidthPx: Int,
+    sizing: CrucibleTopBarSizing,
+    hintWidthPx: Int,
+    hintHeightPx: Int,
+    buttonWidthPx: Int,
+    buttonHeightPx: Int,
+    horizontalGapPx: Int,
+    buttonTopInsetPx: Int,
+    stackedVerticalGapPx: Int
+): CrucibleTopBarPlacement {
+    val safeWidth = availableWidthPx.coerceAtLeast(maxOf(hintWidthPx, buttonWidthPx))
+    return if (!sizing.isStacked) {
+        val hintX = 0
+        val hintY = 0
+        val buttonX = (safeWidth - buttonWidthPx).coerceAtLeast(hintWidthPx + horizontalGapPx)
+        val buttonY = buttonTopInsetPx.coerceAtLeast(0)
+        val totalWidth = maxOf(safeWidth, buttonX + buttonWidthPx)
+        val totalHeight = maxOf(hintY + hintHeightPx, buttonY + buttonHeightPx)
+        CrucibleTopBarPlacement(
+            widthPx = totalWidth,
+            heightPx = totalHeight,
+            hintX = hintX,
+            hintY = hintY,
+            hintWidthPx = hintWidthPx,
+            hintHeightPx = hintHeightPx,
+            buttonX = buttonX,
+            buttonY = buttonY,
+            buttonWidthPx = buttonWidthPx,
+            buttonHeightPx = buttonHeightPx
+        )
+    } else {
+        val hintX = 0
+        val hintY = 0
+        val buttonX = (safeWidth - buttonWidthPx).coerceAtLeast(0)
+        val buttonY = hintHeightPx + stackedVerticalGapPx.coerceAtLeast(0)
+        val totalWidth = maxOf(safeWidth, hintWidthPx, buttonWidthPx)
+        val totalHeight = buttonY + buttonHeightPx
+        CrucibleTopBarPlacement(
+            widthPx = totalWidth,
+            heightPx = totalHeight,
+            hintX = hintX,
+            hintY = hintY,
+            hintWidthPx = hintWidthPx,
+            hintHeightPx = hintHeightPx,
+            buttonX = buttonX,
+            buttonY = buttonY,
+            buttonWidthPx = buttonWidthPx,
+            buttonHeightPx = buttonHeightPx
+        )
+    }
+}
+
+@Composable
+private fun CrucibleWorkAreaTopBar(
+    onBuyDrinkClick: () -> Unit,
+    modifier: Modifier = Modifier
+) {
+    Layout(
+        modifier = modifier,
+        content = {
+            Text(
+                text = stringResource(Res.string.crucible_watermark),
+                color = AlchemyPalette.ParchmentDim.copy(alpha = 0.55f),
+                fontSize = 9.sp,
+                lineHeight = 12.sp,
+                fontFamily = FontFamily.Monospace,
+                letterSpacing = 0.8.sp
+            )
+
+            Box(
+                modifier = Modifier
+                    .shadow(3.dp, RoundedCornerShape(8.dp))
+                    .clip(RoundedCornerShape(8.dp))
+                    .background(AlchemyPalette.ObsidianBg.copy(alpha = 0.82f))
+                    .border(1.dp, AlchemyPalette.BrassGold.copy(alpha = 0.85f), RoundedCornerShape(8.dp))
+                    .clickable { onBuyDrinkClick() }
+                    .padding(horizontal = 10.dp, vertical = 5.dp),
+                contentAlignment = Alignment.Center
+            ) {
+                Row(
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(4.dp)
+                ) {
+                    Text(
+                        text = "🍻",
+                        fontSize = 12.sp,
+                        maxLines = 1
+                    )
+                    Text(
+                        text = stringResource(Res.string.btn_buy_drink),
+                        color = AlchemyPalette.BrassBright,
+                        fontSize = 10.5.sp,
+                        fontFamily = FontFamily.Serif,
+                        fontWeight = FontWeight.SemiBold,
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis
+                    )
+                }
+            }
+        }
+    ) { measurables, constraints ->
+        val hintMeasurable = measurables[0]
+        val buttonMeasurable = measurables[1]
+
+        val availableWidthPx = if (constraints.hasBoundedWidth) {
+            constraints.maxWidth
+        } else {
+            constraints.minWidth
+        }
+
+        val horizontalGapPx = 8.dp.roundToPx()
+        val minSideBySideHintWidthPx = 120.dp.roundToPx()
+        val buttonTopInsetPx = 2.dp.roundToPx()
+        val stackedVerticalGapPx = 6.dp.roundToPx()
+
+        val buttonPlaceable = buttonMeasurable.measure(
+            Constraints(
+                minWidth = 0,
+                maxWidth = availableWidthPx.coerceAtLeast(0)
+            )
+        )
+
+        val sizing = computeCrucibleTopBarSizing(
+            availableWidthPx = availableWidthPx,
+            buttonWidthPx = buttonPlaceable.width,
+            horizontalGapPx = horizontalGapPx,
+            minSideBySideHintWidthPx = minSideBySideHintWidthPx
+        )
+
+        val hintPlaceable = hintMeasurable.measure(
+            Constraints(
+                minWidth = 0,
+                maxWidth = sizing.hintMaxWidthPx.coerceAtLeast(0)
+            )
+        )
+
+        val placement = computeCrucibleTopBarPlacement(
+            availableWidthPx = availableWidthPx,
+            sizing = sizing,
+            hintWidthPx = hintPlaceable.width,
+            hintHeightPx = hintPlaceable.height,
+            buttonWidthPx = buttonPlaceable.width,
+            buttonHeightPx = buttonPlaceable.height,
+            horizontalGapPx = horizontalGapPx,
+            buttonTopInsetPx = buttonTopInsetPx,
+            stackedVerticalGapPx = stackedVerticalGapPx
+        )
+
+        val layoutWidth = placement.widthPx.coerceIn(constraints.minWidth, constraints.maxWidth)
+        val layoutHeight = placement.heightPx.coerceIn(constraints.minHeight, constraints.maxHeight)
+
+        layout(layoutWidth, layoutHeight) {
+            hintPlaceable.placeRelative(placement.hintX, placement.hintY)
+            buttonPlaceable.placeRelative(placement.buttonX, placement.buttonY)
         }
     }
 }
