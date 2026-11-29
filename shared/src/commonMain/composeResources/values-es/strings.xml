@@ -351,4 +351,6 @@
     <string name="elem_bouncer_ban_flavor">Acompañado amablemente a la salida por un portero llamado Chiquito. Tu Polaroid cuelga detrás de la caja.</string>
     <string name="elem_floor_nap_name">Fuerte de Cojines en el Sofá</string>
     <string name="elem_floor_nap_flavor">Te quedaste dormido vestido en el futón de un amigo usando un pequeño cojín decorativo como manta.</string>
+    <string name="elem_being_taken_to_collections_name">Enviado a Cobranzas</string>
+    <string name="elem_being_taken_to_collections_flavor">Noventa días después de tus compras nocturnas a plazos, una agencia de cobranzas llama por una espada medieval impaga.</string>
 </resources>

@@ -1105,6 +1105,15 @@ object AlcoholemyCatalog {
             category = ElementCategory.CONSEQUENCE,
             flavorText = "Fell asleep fully dressed on a friend's lumpy futon using a decorative throw pillow as a blanket.",
             flavorTextRes = Res.string.elem_floor_nap_flavor
+        ),
+        AlchemyElement(
+            id = "being_taken_to_collections",
+            name = "Being Taken to Collections",
+            nameRes = Res.string.elem_being_taken_to_collections_name,
+            icon = "💸",
+            category = ElementCategory.CONSEQUENCE,
+            flavorText = "Ninety days after a Buy-Now-Pay-Later spree, a debt collector is calling about an overdue medieval broadsword.",
+            flavorTextRes = Res.string.elem_being_taken_to_collections_flavor
         )
     )
 
@@ -1435,6 +1444,12 @@ object AlcoholemyCatalog {
             "ambrosia".let { "whiskey" },
             "mystery_packages",
             "Drunk You generously gifted Sober You an antique accordion."
+        ),
+        Recipe(
+            "online_shopping",
+            "time",
+            "being_taken_to_collections",
+            "Impulse shopping + Time = Being Taken to Collections! Those 'four easy payments' eventually caught up with you."
         ),
         Recipe(
             "flaming_shot",

@@ -351,4 +351,6 @@
     <string name="elem_bouncer_ban_flavor">Politely escorted out by a bouncer named Tiny. Your Polaroid now hangs behind the cash register.</string>
     <string name="elem_floor_nap_name">Couch Cushion Fort</string>
     <string name="elem_floor_nap_flavor">Fell asleep fully dressed on a friend\'s lumpy futon using a decorative throw pillow as a blanket.</string>
+    <string name="elem_being_taken_to_collections_name">Being Taken to Collections</string>
+    <string name="elem_being_taken_to_collections_flavor">Ninety days after a Buy-Now-Pay-Later spree, a debt collector is calling about an overdue medieval broadsword.</string>
 </resources>
