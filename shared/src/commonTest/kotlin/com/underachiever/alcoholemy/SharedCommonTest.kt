@@ -9,6 +9,7 @@ import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertFalse
 import kotlin.test.assertNotNull
+import kotlin.test.assertNull
 import kotlin.test.assertTrue
 
 class SharedCommonTest {
@@ -192,6 +193,31 @@ class SharedCommonTest {
             assertFalse("ice" in savedAfterWipe.discoveredIds)
             assertTrue(savedAfterWipe.discoveredRecipes.isEmpty())
             assertEquals(AlcoholemyCatalog.getStarterIds(), savedAfterWipe.discoveredIds)
+        } finally {
+            db.close()
+        }
+    }
+
+    @Test
+    fun draggableHintDialogStateWorks() {
+        val db = AlcoholemySqliteDatabase(":memory:")
+        try {
+            val state = AlcoholemyGameState(db)
+            assertNull(state.activeHintEvent)
+            assertEquals(0f, state.hintDialogOffsetX)
+            assertEquals(0f, state.hintDialogOffsetY)
+
+            state.requestHint()
+            assertNotNull(state.activeHintEvent)
+
+            // Drag the hint dialog freely
+            state.moveHintDialogBy(45f, -30f)
+            assertEquals(45f, state.hintDialogOffsetX)
+            assertEquals(-30f, state.hintDialogOffsetY)
+
+            // Close button removes the hint dialog
+            state.dismissHint()
+            assertNull(state.activeHintEvent)
         } finally {
             db.close()
         }
