@@ -1,0 +1,255 @@
+name: Nightly Firebase App Distribution
+
+on:
+  schedule:
+    # Runs every night at 07:00 UTC (02:00 EST / 03:00 EDT)
+    - cron: '0 7 * * *'
+  workflow_dispatch:
+    inputs:
+      force_build:
+        description: 'Build and distribute even if there have been no changes since the last nightly build'
+        required: false
+        default: false
+        type: boolean
+      release_branch:
+        description: 'Override release branch to build (defaults to RELEASE_BRANCH variable, release if present, or main)'
+        required: false
+        default: ''
+        type: string
+
+permissions:
+  contents: write
+
+concurrency:
+  group: nightly-firebase-distribution
+  cancel-in-progress: false
+
+jobs:
+  nightly-distribute:
+    name: Build & Distribute Nightly APK
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout repository with full history
+        uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+          fetch-tags: true
+
+      - name: Resolve release branch and detect changes since last build
+        id: changes
+        env:
+          INPUT_RELEASE_BRANCH: ${{ inputs.release_branch }}
+          CONFIGURED_RELEASE_BRANCH: ${{ vars.RELEASE_BRANCH }}
+          FORCE_BUILD: ${{ inputs.force_build }}
+        run: |
+          set -euo pipefail
+
+          if [ -n "${INPUT_RELEASE_BRANCH}" ]; then
+            TARGET_BRANCH="${INPUT_RELEASE_BRANCH}"
+          elif [ -n "${CONFIGURED_RELEASE_BRANCH}" ]; then
+            TARGET_BRANCH="${CONFIGURED_RELEASE_BRANCH}"
+          elif git show-ref --verify --quiet refs/remotes/origin/release; then
+            TARGET_BRANCH="release"
+          else
+            TARGET_BRANCH="main"
+          fi
+
+          if ! git show-ref --verify --quiet "refs/remotes/origin/${TARGET_BRANCH}"; then
+            echo "::error::Release branch 'origin/${TARGET_BRANCH}' does not exist."
+            exit 1
+          fi
+
+          git checkout -B "${TARGET_BRANCH}" "refs/remotes/origin/${TARGET_BRANCH}"
+          CURRENT_SHA="$(git rev-parse HEAD)"
+          COMMIT_COUNT="$(git rev-list --count HEAD)"
+
+          TAG_NAME="nightly-latest"
+          git fetch origin "refs/tags/${TAG_NAME}:refs/tags/${TAG_NAME}" --force 2>/dev/null || true
+
+          LAST_SHA=""
+          if git rev-parse -q --verify "refs/tags/${TAG_NAME}^{commit}" >/dev/null; then
+            LAST_SHA="$(git rev-parse "refs/tags/${TAG_NAME}^{commit}")"
+          fi
+
+          if [ "${FORCE_BUILD}" = "true" ]; then
+            HAS_CHANGES="true"
+            REASON="Manual force_build triggered."
+          elif [ -z "${LAST_SHA}" ]; then
+            HAS_CHANGES="true"
+            REASON="No previous '${TAG_NAME}' tag found; creating initial nightly build."
+          elif [ "${LAST_SHA}" = "${CURRENT_SHA}" ]; then
+            HAS_CHANGES="false"
+            REASON="No changes on '${TARGET_BRANCH}' since last nightly build (${LAST_SHA:0:7})."
+          else
+            HAS_CHANGES="true"
+            REASON="Detected new changes on '${TARGET_BRANCH}' since ${LAST_SHA:0:7}."
+          fi
+
+          echo "release_branch=${TARGET_BRANCH}" >> "${GITHUB_OUTPUT}"
+          echo "current_sha=${CURRENT_SHA}" >> "${GITHUB_OUTPUT}"
+          echo "last_sha=${LAST_SHA}" >> "${GITHUB_OUTPUT}"
+          echo "version_code=${COMMIT_COUNT}" >> "${GITHUB_OUTPUT}"
+          echo "has_changes=${HAS_CHANGES}" >> "${GITHUB_OUTPUT}"
+          echo "reason=${REASON}" >> "${GITHUB_OUTPUT}"
+
+          echo "${REASON}"
+          if [ "${HAS_CHANGES}" = "false" ]; then
+            {
+              echo "### 🌙 Nightly Build Skipped"
+              echo "- **Release Branch:** \`${TARGET_BRANCH}\`"
+              echo "- **Commit:** \`${CURRENT_SHA:0:7}\`"
+              echo "- **Commit Count (\`versionCode\`):** \`${COMMIT_COUNT}\`"
+              echo "- **Reason:** ${REASON}"
+            } >> "${GITHUB_STEP_SUMMARY}"
+          fi
+
+      - name: Prepare release notes
+        if: steps.changes.outputs.has_changes == 'true'
+        env:
+          TARGET_BRANCH: ${{ steps.changes.outputs.release_branch }}
+          CURRENT_SHA: ${{ steps.changes.outputs.current_sha }}
+          LAST_SHA: ${{ steps.changes.outputs.last_sha }}
+          VERSION_CODE: ${{ steps.changes.outputs.version_code }}
+        run: |
+          set -euo pipefail
+
+          NOTES_FILE="${RUNNER_TEMP}/firebase-release-notes.txt"
+          if [ -n "${LAST_SHA}" ] && [ "${LAST_SHA}" != "${CURRENT_SHA}" ] && git merge-base --is-ancestor "${LAST_SHA}" "${CURRENT_SHA}"; then
+            COMMIT_LOG="$(git log --no-merges --pretty=format:'- %s (%h)' "${LAST_SHA}..${CURRENT_SHA}")"
+            if [ -z "${COMMIT_LOG}" ]; then
+              COMMIT_LOG="$(git log --pretty=format:'- %s (%h)' "${LAST_SHA}..${CURRENT_SHA}")"
+            fi
+          else
+            COMMIT_LOG="$(git log -n 15 --pretty=format:'- %s (%h)' HEAD)"
+          fi
+
+          {
+            echo "Alcoholemy Nightly Build (${VERSION_CODE})"
+            echo "Branch: ${TARGET_BRANCH} @ ${CURRENT_SHA:0:7}"
+            echo ""
+            echo "Changes:"
+            echo "${COMMIT_LOG}"
+          } | head -c 15000 > "${NOTES_FILE}"
+
+          echo "FIREBASE_RELEASE_NOTES_FILE=${NOTES_FILE}" >> "${GITHUB_ENV}"
+
+      - name: Validate and stage signing & Firebase credentials
+        if: steps.changes.outputs.has_changes == 'true'
+        env:
+          FIREBASE_APP_ID_SECRET: ${{ secrets.FIREBASE_APP_ID }}
+          FIREBASE_SERVICE_ACCOUNT_JSON_SECRET: ${{ secrets.FIREBASE_SERVICE_ACCOUNT_JSON }}
+          FIREBASE_SERVICE_ACCOUNT_ALT_SECRET: ${{ secrets.FIREBASE_SERVICE_ACCOUNT }}
+          ANDROID_KEYSTORE_BASE64_SECRET: ${{ secrets.ANDROID_KEYSTORE_BASE64 }}
+          ANDROID_KEYSTORE_PASSWORD_SECRET: ${{ secrets.ANDROID_KEYSTORE_PASSWORD }}
+          ANDROID_KEY_ALIAS_SECRET: ${{ secrets.ANDROID_KEY_ALIAS }}
+          ANDROID_KEY_PASSWORD_SECRET: ${{ secrets.ANDROID_KEY_PASSWORD }}
+        run: |
+          set -euo pipefail
+
+          RESOLVED_APP_ID="${FIREBASE_APP_ID_SECRET}"
+          if [ -z "${RESOLVED_APP_ID}" ] && [ -f "androidApp/google-services.json" ]; then
+            RESOLVED_APP_ID="$(jq -r '.client[0].client_info.mobilesdk_app_id // empty' androidApp/google-services.json)"
+          fi
+          if [ -z "${RESOLVED_APP_ID}" ]; then
+            echo "::error::Missing FIREBASE_APP_ID GitHub Actions secret (and no androidApp/google-services.json found)."
+            exit 1
+          fi
+
+          SERVICE_ACCOUNT_CONTENT="${FIREBASE_SERVICE_ACCOUNT_JSON_SECRET:-${FIREBASE_SERVICE_ACCOUNT_ALT_SECRET}}"
+          if [ -z "${SERVICE_ACCOUNT_CONTENT}" ]; then
+            echo "::error::Missing FIREBASE_SERVICE_ACCOUNT_JSON GitHub Actions secret."
+            exit 1
+          fi
+
+          CREDS_FILE="${RUNNER_TEMP}/firebase-service-account.json"
+          printf '%s' "${SERVICE_ACCOUNT_CONTENT}" > "${CREDS_FILE}"
+          chmod 600 "${CREDS_FILE}"
+
+          echo "FIREBASE_APP_ID=${RESOLVED_APP_ID}" >> "${GITHUB_ENV}"
+          echo "FIREBASE_SERVICE_CREDENTIALS_FILE=${CREDS_FILE}" >> "${GITHUB_ENV}"
+
+          if [ -n "${ANDROID_KEYSTORE_BASE64_SECRET}" ] && \
+             [ -n "${ANDROID_KEYSTORE_PASSWORD_SECRET}" ] && \
+             [ -n "${ANDROID_KEY_ALIAS_SECRET}" ] && \
+             [ -n "${ANDROID_KEY_PASSWORD_SECRET}" ]; then
+            KEYSTORE_FILE="${RUNNER_TEMP}/release.keystore"
+            printf '%s' "${ANDROID_KEYSTORE_BASE64_SECRET}" | tr -d '[:space:]' | base64 -d > "${KEYSTORE_FILE}"
+            chmod 600 "${KEYSTORE_FILE}"
+            echo "ANDROID_KEYSTORE_FILE=${KEYSTORE_FILE}" >> "${GITHUB_ENV}"
+          else
+            echo "::warning::ANDROID_KEYSTORE_BASE64 / signing secrets are not fully configured; falling back to debug signing."
+          fi
+
+      - name: Set up JDK 21
+        if: steps.changes.outputs.has_changes == 'true'
+        uses: actions/setup-java@v4
+        with:
+          distribution: 'zulu'
+          java-version: '21'
+
+      - name: Set up Gradle
+        if: steps.changes.outputs.has_changes == 'true'
+        uses: gradle/actions/setup-gradle@v4
+
+      - name: Test, build release APK, and upload to Firebase App Distribution
+        if: steps.changes.outputs.has_changes == 'true'
+        env:
+          TARGET_BRANCH: ${{ steps.changes.outputs.release_branch }}
+          ANDROID_KEYSTORE_PASSWORD: ${{ secrets.ANDROID_KEYSTORE_PASSWORD }}
+          ANDROID_KEY_ALIAS: ${{ secrets.ANDROID_KEY_ALIAS }}
+          ANDROID_KEY_PASSWORD: ${{ secrets.ANDROID_KEY_PASSWORD }}
+          FIREBASE_TESTER_GROUPS: ${{ secrets.FIREBASE_TESTER_GROUPS || vars.FIREBASE_TESTER_GROUPS }}
+          FIREBASE_TESTERS: ${{ secrets.FIREBASE_TESTERS || vars.FIREBASE_TESTERS }}
+        run: |
+          set -euo pipefail
+          chmod +x ./gradlew
+          ./gradlew \
+            :shared:testAndroidHostTest \
+            :androidApp:printVersionInfo \
+            :androidApp:assembleRelease \
+            :androidApp:appDistributionUploadRelease \
+            -PreleaseBranch="${TARGET_BRANCH}"
+
+      - name: Upload APK build artifact
+        if: steps.changes.outputs.has_changes == 'true'
+        uses: actions/upload-artifact@v4
+        with:
+          name: alcoholemy-nightly-${{ steps.changes.outputs.version_code }}
+          path: androidApp/build/outputs/apk/release/*.apk
+          if-no-files-found: error
+          retention-days: 14
+
+      - name: Record distributed commit tag
+        if: steps.changes.outputs.has_changes == 'true'
+        env:
+          TARGET_BRANCH: ${{ steps.changes.outputs.release_branch }}
+          CURRENT_SHA: ${{ steps.changes.outputs.current_sha }}
+          VERSION_CODE: ${{ steps.changes.outputs.version_code }}
+        run: |
+          set -euo pipefail
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git tag -a -f "nightly-latest" "${CURRENT_SHA}" -m "Nightly build versionCode=${VERSION_CODE} (${TARGET_BRANCH})"
+          git push origin "refs/tags/nightly-latest" --force
+
+          {
+            echo "### 🚀 Nightly Build Distributed to Firebase"
+            echo "- **Release Branch:** \`${TARGET_BRANCH}\`"
+            echo "- **Commit:** \`${CURRENT_SHA:0:7}\`"
+            echo "- **Version Name:** \`0.1.0\`"
+            echo "- **Version Code (Commit Count):** \`${VERSION_CODE}\`"
+            echo ""
+            echo "#### Release Notes"
+            echo '```'
+            cat "${FIREBASE_RELEASE_NOTES_FILE}"
+            echo ""
+            echo '```'
+          } >> "${GITHUB_STEP_SUMMARY}"
+
+      - name: Clean up temporary credentials
+        if: always()
+        run: |
+          rm -f \
+            "${RUNNER_TEMP}/firebase-service-account.json" \
+            "${RUNNER_TEMP}/release.keystore" \
+            "${RUNNER_TEMP}/firebase-release-notes.txt"

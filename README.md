@@ -60,6 +60,37 @@ Open the [`/iosApp`](./iosApp) directory in Xcode and run on an iOS Simulator or
 
 ---
 
+## 📦 Versioning & Nightly Firebase App Distribution
+
+### App Versioning
+* **`versionName`**: `0.1.0` (configured in [`androidApp/build.gradle.kts`](./androidApp/build.gradle.kts) and [`iosApp/Configuration/Config.xcconfig`](./iosApp/Configuration/Config.xcconfig)).
+* **`versionCode`**: Dynamically computed as the **number of Git commits included on the release branch** (`git rev-list --count <releaseBranch>`, defaulting to `HEAD` locally or `-PreleaseBranch=<branch>` in CI). Inspect the resolved values at any time with:
+  ```bash
+  ./gradlew :androidApp:printVersionInfo -PreleaseBranch=main
+  ```
+
+### Nightly Builds (`nightly-firebase-distribution.yml`)
+[`/.github/workflows/nightly-firebase-distribution.yml`](./.github/workflows/nightly-firebase-distribution.yml) runs every night at `07:00 UTC` (`02:00 EST` / `03:00 EDT`) and can also be triggered manually via **Actions → Nightly Firebase App Distribution → Run workflow**:
+
+1. Resolves the release branch (`RELEASE_BRANCH` repo variable if set, `origin/release` if present, otherwise `origin/main`) with full commit history (`fetch-depth: 0`).
+2. Compares `HEAD` against the `nightly-latest` Git tag pushed by the previous successful distribution. If there have been **no new commits** since the last build (and `force_build` is not enabled), the workflow exits early without building.
+3. When changes are present, runs unit tests, builds the signed release APK with `versionName = "0.1.0"` and `versionCode = <commit count>`, uploads it to **Firebase App Distribution** via `:androidApp:appDistributionUploadRelease`, and advances the `nightly-latest` tag.
+
+#### Required GitHub Actions Secrets
+| Secret / Variable | Required | Description |
+| :--- | :---: | :--- |
+| `FIREBASE_APP_ID` | Yes* | Firebase Android App ID (e.g. `1:1234567890:android:abcdef123456`). *(Optional if `androidApp/google-services.json` is committed.)* |
+| `FIREBASE_SERVICE_ACCOUNT_JSON` | Yes | Service account JSON key with the **Firebase App Distribution Admin** (`roles/firebaseappdistro.admin`) IAM role. |
+| `ANDROID_KEYSTORE_BASE64` | Recommended | Base64-encoded release `.jks`/`.keystore` (`base64 -w 0 release.jks`) so nightly builds share a consistent upgrade signature. |
+| `ANDROID_KEYSTORE_PASSWORD` | Recommended | Password for the release keystore. |
+| `ANDROID_KEY_ALIAS` | Recommended | Key alias inside the release keystore. |
+| `ANDROID_KEY_PASSWORD` | Recommended | Password for the release key. |
+| `FIREBASE_TESTER_GROUPS` | Optional | Comma-separated Firebase tester group aliases (secret or repo variable, e.g. `testers`). |
+| `FIREBASE_TESTERS` | Optional | Comma-separated tester email addresses (secret or repo variable). |
+| `RELEASE_BRANCH` | Optional | Repository variable overriding the release branch name (defaults to `release` if `origin/release` exists, otherwise `main`). |
+
+---
+
 ## 🛡️ App Store Compliance & Positioning Guidelines
 
 * **Cocktail-Crafting Puzzle Game (Guideline 4.3(b))**: Position Alcoholemy in store descriptions, keywords, and review notes strictly as a **single-player cocktail-crafting and mixology alchemy puzzle game**—never as a "drinking game" or party dare app.
