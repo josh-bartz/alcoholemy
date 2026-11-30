@@ -1191,6 +1191,7 @@ object AlcoholemyCatalog {
         Recipe("beer", "oak_barrel", "whiskey", "Distilled malted wash aged in charred oak becomes Whiskey."),
         Recipe("alcohol", "oak_barrel", "whiskey", "Clear spirit sleeps in charred timber and wakes up as Whiskey."),
         Recipe("grain", "alcohol", "whiskey", "Grain mash distilled into bold Whiskey."),
+        Recipe("phone", "water", "whiskey", "A waterlogged phone in a bag of rice pairs naturally with a neat glass of Whiskey."),
         Recipe("whiskey", "time", "scotch", "Aged 18 years with Highland peat smoke: Single Malt Scotch."),
         Recipe("whiskey", "fire", "scotch", "Peat-smoked malt whiskey becomes Single Malt Scotch."),
         Recipe("whiskey", "oak_barrel", "scotch", "Double-cask matured into prized Single Malt Scotch."),
